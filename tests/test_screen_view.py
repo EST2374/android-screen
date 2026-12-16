@@ -207,6 +207,11 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.adb.input_call("tap", "200", "300")
 
+    def test_a_second_view_cannot_take_the_port(self):
+        # Windows lets a second socket bind a listening port when SO_REUSEADDR is set.
+        with self.assertRaises(OSError):
+            view.View(port=self.port, video=False)
+
     def test_listens_on_loopback_only(self):
         self.assertEqual("127.0.0.1", self.view.server.server_address[0])
 

@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import socket
 import struct
 import subprocess
 import threading
@@ -35,6 +36,22 @@ KEYS = {
     "SEARCH": 84, "CAMERA": 27, "NOTIFICATION": 83,
 }
 PAGE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.html")
+
+
+class Server(ThreadingHTTPServer):
+    """
+    The HTTP server, owning its port alone. Python's servers set SO_REUSEADDR, which on Windows
+    lets a second server bind a port another one listens on; then two views would share 7350
+    and requests would go to either.
+    """
+
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def png_size(data):
@@ -328,8 +345,7 @@ class View:
     def __init__(self, port=PORT, video=True):
         self.video = video
         self.state = None
-        self.server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(self))
-        self.server.daemon_threads = True
+        self.server = Server(("127.0.0.1", port), make_handler(self))
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 

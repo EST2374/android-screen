@@ -119,14 +119,19 @@ class Session:
         """Serves the page here, or uses a view another process already serves for this device."""
         ports = [self.port] + [self.port + n for n in range(1, 10)] if self.port else [0]
         for port in ports:
+            # Asked first, not only when binding fails: a port can be bindable while another
+            # view listens there (SO_REUSEADDR on Windows).
+            other = self.probe(port) if port else None
+            if other is not None:
+                if other.get("serial") == serial:
+                    self.remote = f"http://localhost:{port}"
+                    return
+                continue
             try:
                 self.view = view.View(port, self.video)
                 return
             except OSError:
-                other = self.probe(port)
-                if other and other.get("serial") == serial:
-                    self.remote = f"http://localhost:{port}"
-                    return
+                continue
         raise ToolError(f"No free port for the view between {ports[0]} and {ports[-1]}")
 
     @staticmethod
