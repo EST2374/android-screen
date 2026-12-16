@@ -5,7 +5,7 @@ shows the screen of an Android emulator or phone live in the browser pane of the
 app, right beside the conversation, and gives Claude the tools to drive it.
 
 <p align="center">
-  <img src="docs/demo.gif" width="480" alt="The browser pane shows an Android emulator. Claude taps a counter three times, switches the theme, types a name and scrolls; each tap shows as a green ring labelled Claude, and a caption at the bottom names the step.">
+  <img src="docs/demo.gif" width="480" alt="The browser pane shows an Android emulator. Through the MCP tools, Claude opens the kpui Gallery, reads the screen's elements, taps + three times, taps Light by its text, types a name, scrolls, fills in a form and fakes an SMS that arrives as [AI agent] from 555-0100; each tap shows as a green ring labelled Claude · AI, and a caption at the bottom names the step.">
 </p>
 
 - **See what Claude does.** Claude's taps and swipes show as green rings labelled
