@@ -1,0 +1,12 @@
+{
+  "name": "android-screen",
+  "version": "0.1.0",
+  "description": "Watch Claude test your Android app: the screen of an emulator or phone, live in the Claude desktop app's browser pane, with Claude's taps marked and your own taps and typing sent back.",
+  "author": {
+    "name": "EST2374"
+  },
+  "homepage": "https://github.com/EST2374/android-screen",
+  "repository": "https://github.com/EST2374/android-screen",
+  "license": "Apache-2.0",
+  "keywords": ["android", "emulator", "adb", "mobile", "testing", "preview", "screen-mirroring"]
+}
