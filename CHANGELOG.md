@@ -15,7 +15,7 @@
 - adb is found in the Android SDK when it is not on the path (`ANDROID_SCREEN_ADB` overrides);
   emulators start detached on Windows too.
 - The view follows the screen when it turns.
-- CI runs the tests on Linux, macOS and Windows.
+- CI runs the tests on Linux, macOS and Windows (macOS with the newest Python only).
 
 ## 0.1.1
 
