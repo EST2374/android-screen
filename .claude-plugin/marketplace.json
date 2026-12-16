@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "android-screen",
-      "description": "Watch Claude test your Android app: the screen of an emulator or phone, live in the Claude desktop app's browser pane.",
+      "description": "Watch Claude test your Android app: a live emulator or phone screen in the Claude desktop app's browser pane, and MCP tools to drive it.",
       "source": "./",
       "category": "development",
       "homepage": "https://github.com/EST2374/android-screen"

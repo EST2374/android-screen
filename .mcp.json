@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "android-screen": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/screen_view.py", "mcp"]
+    }
+  }
+}
