@@ -18,7 +18,8 @@ Check, and report only what you can point to in the code:
    need to build or install.
 3. **Input.** Input goes through `Device.submit`; positions from the page are fractions, from the
    command line pixels; text that reaches the device shell is quoted (`shell_quote`).
-4. **Picture.** The settle capture and the trailing multipart boundary are intact; processes
+4. **Picture.** Video only in motion (`video_frame`), still pictures after every pause
+   (`settle`), and the trailing multipart boundary are intact; processes
    started for a recording are killed when it ends.
 5. **Skill.** Paths use `${CLAUDE_PLUGIN_ROOT}`; the steps work in any Android project, in the
    desktop app and elsewhere.

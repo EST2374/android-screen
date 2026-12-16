@@ -44,10 +44,13 @@ In the Claude desktop app, `.claude/launch.json` has the configuration `android-
   never call `adb shell input` from a request thread.
 - **Positions:** the page sends fractions of the screen (`nx`, `ny`, `nx2`, `ny2`), the command
   line device pixels (`x`, `y`, `x2`, `y2`); `State.handle` turns both into pixels.
-- **The picture:** `Screen.record` streams `screenrecord` through ffmpeg as JPEGs; the decoder
-  holds a frame back and the device sends none while nothing moves, so `Screen.settle` takes a
-  `screencap` once the video rests. Chrome shows a part of a multipart stream only when the next
-  boundary arrives: each picture ends with `--frame`. Keep both, or the page lags one change.
+- **The picture:** `Screen.record` streams `screenrecord` through ffmpeg as JPEGs, but a
+  recording is not always current: for a single change (a tap) an emulator's sends one lone,
+  outdated frame. So `Screen.video_frame` shows video only while frames come in quick succession
+  (`MOTION_GAP`), and `Screen.settle` follows every pause with `screencap` stills, which are
+  always current, plus one every few seconds while the video is quiet. Chrome shows a part of a
+  multipart stream only when the next boundary arrives: each picture ends with `--frame`. Keep
+  all of this, or the page shows the screen behind or as it was before.
 - **The skill** (`skills/android-screen/SKILL.md`) is read by Claude in other people's projects:
   instructions there must work in any Android project, refer to files as
   `${CLAUDE_PLUGIN_ROOT}/...`, and keep the privacy rules (an emulator first, a phone only when

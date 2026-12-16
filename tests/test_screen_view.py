@@ -184,6 +184,35 @@ class ServerTest(unittest.TestCase):
         self.assertEqual("127.0.0.1", self.server.server_address[0])
 
 
+class MotionTest(unittest.TestCase):
+    """Video frames show only in motion; a lone frame (often outdated) waits for a still picture."""
+
+    def setUp(self):
+        self.adb = FakeAdb()
+        self.screen = screen_view.Screen(screen_view.Device("emulator-5554"), video=False)
+
+    def tearDown(self):
+        self.adb.close()
+
+    def test_a_lone_frame_is_not_shown(self):
+        before = self.screen.number
+        self.screen.video_frame(b"\xff\xd8a\xff\xd9", 100.0)
+        self.assertEqual(before, self.screen.number)
+        self.assertEqual(0, self.screen.settled)
+
+    def test_frames_in_quick_succession_are_shown(self):
+        self.screen.video_frame(b"\xff\xd8a\xff\xd9", 100.0)
+        self.screen.video_frame(b"\xff\xd8b\xff\xd9", 100.0 + screen_view.MOTION_GAP / 2)
+        self.assertEqual((b"\xff\xd8b\xff\xd9", "image/jpeg"), (self.screen.frame, self.screen.frame_type))
+
+    def test_a_pause_ends_the_motion(self):
+        self.screen.video_frame(b"\xff\xd8a\xff\xd9", 100.0)
+        self.screen.video_frame(b"\xff\xd8b\xff\xd9", 100.1)
+        number = self.screen.number
+        self.screen.video_frame(b"\xff\xd8c\xff\xd9", 100.1 + screen_view.MOTION_GAP * 2)
+        self.assertEqual(number, self.screen.number)
+
+
 class PickSerialTest(unittest.TestCase):
     def setUp(self):
         self.adb = FakeAdb()

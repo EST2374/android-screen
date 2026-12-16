@@ -42,9 +42,14 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 7350
-SDK = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or os.path.expanduser("~/Android/Sdk")
 # How long the picture keeps coming after the last page stopped watching.
 IDLE_SECONDS = 10
+# Video frames closer together than this are motion and shown; a lone frame is not (see Screen).
+MOTION_GAP = 0.25
+# A still picture this long after the last video frame, and once more later for slow redraws.
+SETTLE_SECONDS = (0.12, 1.0)
+# With the video quiet, a still picture this often: a change the recording never sent shows too.
+HEARTBEAT_SECONDS = 3.0
 # How long a ring stays on the page.
 EVENT_SECONDS = 2.0
 # Keys a page or the command line may name, as Android's key codes.
@@ -53,6 +58,23 @@ KEYS = {
     "FORWARD_DEL": 112, "TAB": 61, "ESCAPE": 111, "DPAD_UP": 19, "DPAD_DOWN": 20, "DPAD_LEFT": 21,
     "DPAD_RIGHT": 22, "MOVE_HOME": 122, "MOVE_END": 123, "VOLUME_UP": 24, "VOLUME_DOWN": 25,
 }
+
+
+def emulator_program():
+    """The SDK's emulator: from ANDROID_HOME, where Android Studio puts the SDK, or the path."""
+    sdks = [os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT"),
+            os.path.expanduser("~/Android/Sdk"),                      # Linux
+            os.path.expanduser("~/Library/Android/sdk"),              # macOS
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), "Android", "Sdk")]  # Windows
+    for sdk in filter(None, sdks):
+        for name in ("emulator", "emulator.exe"):
+            program = os.path.join(sdk, "emulator", name)
+            if os.path.isfile(program):
+                return program
+    found = shutil.which("emulator")
+    if found:
+        return found
+    sys.exit("No Android emulator found: set ANDROID_HOME to the Android SDK")
 
 
 def adb(serial, *args, timeout=30):
@@ -99,7 +121,15 @@ class Device:
 
 
 class Screen:
-    """The latest picture of the screen, and the program that makes it while someone watches."""
+    """
+    The latest picture of the screen, and the programs that make it while someone watches.
+
+    Two sources: the device's screen recording, decoded by ffmpeg, which is smooth but not always
+    current (an emulator's recording sends a lone, outdated frame for a single change such as a
+    tap), and `screencap`, which is always current but takes a few hundred milliseconds. So video
+    frames are shown only while they come in quick succession (something moves); every pause in
+    the video is followed by a still picture, which shows the screen as it really is.
+    """
 
     def __init__(self, device, video):
         self.device = device
@@ -113,6 +143,7 @@ class Screen:
         self.times = []
         self.video_at = 0.0
         self.captured_at = 0.0
+        self.settled = len(SETTLE_SECONDS)
         threading.Thread(target=self.run, daemon=True).start()
 
     def watch(self):
@@ -157,16 +188,24 @@ class Screen:
             pass
 
     def settle(self):
-        """
-        A still picture once the video has rested: the decoder holds a frame back until the next
-        one arrives, and screenrecord sends none while nothing moves, so the video alone would
-        show the screen one change behind.
-        """
+        """Still pictures after the video pauses, and now and then while it is quiet."""
         while True:
-            time.sleep(0.1)
-            if (self.watched() and self.mode == "video" and self.video_at > self.captured_at
-                    and time.time() - self.video_at > 0.35):
+            time.sleep(0.05)
+            if not self.watched() or self.mode != "video":
+                continue
+            quiet = time.time() - self.video_at
+            if self.settled < len(SETTLE_SECONDS) and quiet > SETTLE_SECONDS[self.settled]:
+                self.settled += 1
                 self.capture()
+            elif self.settled == len(SETTLE_SECONDS) and time.time() - self.captured_at > HEARTBEAT_SECONDS:
+                self.capture()
+
+    def video_frame(self, jpeg, now):
+        """Shows a decoded frame if it is part of a motion, and has still pictures follow it."""
+        if now - self.video_at < MOTION_GAP:
+            self.publish(jpeg, "image/jpeg")
+        self.video_at = now
+        self.settled = 0
 
     def record(self):
         """Streams one recording until it ends or nobody watches; false when it gave no picture."""
@@ -179,8 +218,10 @@ class Screen:
              f"--size={w}x{h}", "--bit-rate=6M", "--time-limit=0", "-"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         decoder = subprocess.Popen(
-            # Not -fflags nobuffer or -flags low_delay: with them this ffmpeg (9.1) puts out nothing.
-            ["ffmpeg", "-loglevel", "error", "-threads", "1", "-probesize", "32", "-analyzeduration", "0", "-f", "h264", "-i", "pipe:0",
+            # low_delay and one thread: each frame comes out as it goes in. Not -fflags nobuffer:
+            # with it ffmpeg 9.1 puts out nothing from a pipe.
+            ["ffmpeg", "-loglevel", "error", "-flags", "low_delay", "-threads", "1", "-probesize", "32",
+             "-analyzeduration", "0", "-f", "h264", "-i", "pipe:0",
              "-pix_fmt", "yuvj420p", "-f", "image2pipe", "-vcodec", "mjpeg", "-q:v", "4", "pipe:1"],
             stdin=recorder.stdout, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         recorder.stdout.close()
@@ -211,9 +252,8 @@ class Screen:
                         break
                     start = buffer.find(b"\xff\xd8")
                     if 0 <= start < end:
-                        self.publish(buffer[start:end + 2], "image/jpeg")
+                        self.video_frame(buffer[start:end + 2], time.time())
                         frames += 1
-                        self.video_at = time.time()
                     buffer = buffer[end + 2:]
         finally:
             for process in (decoder, recorder):
@@ -379,13 +419,13 @@ def pick_serial(wanted, emulator):
         return emulators[0]
     if emulator is not None:
         if not emulator:
-            avds = subprocess.run([os.path.join(SDK, "emulator", "emulator"), "-list-avds"],
+            avds = subprocess.run([emulator_program(), "-list-avds"],
                                   capture_output=True, text=True).stdout.split()
             if not avds:
                 sys.exit("No emulator to start: make one in Android Studio's Device Manager")
             emulator = avds[0]
         print(f"Starting the emulator {emulator} without a window ...", flush=True)
-        subprocess.Popen([os.path.join(SDK, "emulator", "emulator"), "-avd", emulator, "-no-window",
+        subprocess.Popen([emulator_program(), "-avd", emulator, "-no-window",
                           "-no-audio", "-no-boot-anim", "-no-snapshot-save"],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         deadline = time.time() + 180
@@ -479,9 +519,12 @@ PAGE = r"""<!doctype html>
                font: 300 13px/1.4 system-ui, sans-serif; overflow: hidden; }
   header { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
            border-bottom: 1px solid var(--line); background: var(--bar); }
-  header .name { font-weight: 500; }
-  header .info { color: var(--muted); font-variant-numeric: tabular-nums; }
-  header .spacer { flex: 1; }
+  /* A narrow pane keeps one line: the name and the details shorten, the buttons stay. */
+  header .name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                 flex: 0 1 auto; min-width: 3em; }
+  header .info { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;
+                 overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 0; }
+  header button { flex: none; }
   button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line);
            border-radius: 8px 2px 8px 8px; height: 28px; min-width: 32px; padding: 0 8px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
@@ -503,7 +546,6 @@ PAGE = r"""<!doctype html>
 <header>
   <span class="name" id="name">Android</span>
   <span class="info" id="info"></span>
-  <span class="spacer"></span>
   <button title="Back" data-key="BACK">&#9665;</button>
   <button title="Home" data-key="HOME">&#9675;</button>
   <button title="Recent apps" data-key="APP_SWITCH">&#9634;</button>
@@ -552,8 +594,10 @@ async function poll() {
     if (resized) fit();
     if (first) connect();
     document.getElementById('name').textContent = state.model;
+    // What changes first, so that a narrow pane cuts the serial rather than the frame rate.
     document.getElementById('info').textContent =
-      `${state.serial} · ${state.width}×${state.height} · ${state.mode} · ${state.fps} fps`;
+      `${state.mode} · ${state.fps} fps · ${state.width}×${state.height} · ${state.serial}`;
+    document.getElementById('info').title = `${state.serial}, ${state.width}×${state.height} pixels`;
     note.textContent = state.note;
     note.style.display = state.note ? 'block' : 'none';
     lastEvents = state.events.map(e => Object.assign(e, { seen: performance.now() / 1000 - e.age }));
