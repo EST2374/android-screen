@@ -13,12 +13,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS runners are scarce and can queue for a quarter of an hour, so pull requests
+        # wait for Linux and Windows only; macos.yml tests macOS after merges and weekly.
+        os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.x"]
-        # macOS runners are scarce and queue for long; 3.10 is covered on Linux and Windows.
-        exclude:
-          - os: macos-latest
-            python: "3.10"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

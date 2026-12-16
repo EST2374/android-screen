@@ -48,7 +48,7 @@ In the Claude desktop app, `.claude/launch.json` has the configuration `android-
 - **Standard library only.** Users install nothing but the plugin; `adb` is required, ffmpeg
   optional (the page falls back to `screencap`). No pip packages, no MCP SDK, no build step, no
   bundler: the page is `page.html`, plain HTML, CSS and JavaScript.
-- **Every system.** CI runs the tests on Linux, macOS and Windows. Run adb through
+- **Every system.** CI runs the tests on Linux and Windows (`ci.yml`), and on macOS after merges and weekly (`macos.yml`). Run adb through
   `adb.run`/`adb.adb_command` (never a bare `"adb"`), start processes without a shell, and keep
   paths in `os.path`. The tests reach the fake adb through `ANDROID_SCREEN_ADB`, not a shell
   script on the path, so that they run on Windows too.
