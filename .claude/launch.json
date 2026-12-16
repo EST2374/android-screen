@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "android-screen-dev",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["scripts/screen_view.py", "--emulator"],
+      "port": 7350
+    }
+  ]
+}
