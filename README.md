@@ -18,14 +18,19 @@ for the smooth picture (without ffmpeg it falls back to a few still pictures a s
 
 ## Install
 
-In Claude Code (the desktop app's Code tab or the CLI):
+In Claude Code (the desktop app's Code tab or the CLI), two commands, one after the other:
 
 ```
 /plugin marketplace add EST2374/android-screen
+```
+
+```
 /plugin install android-screen@android-screen
 ```
 
-You need `adb` on the path (Android SDK platform-tools), Python 3.9 or newer, and ideally
+Where `/plugin` asks for a marketplace source, enter just `EST2374/android-screen`.
+
+You need `adb` on the path (Android SDK platform-tools), Python 3.10 or newer, and ideally
 `ffmpeg`. An emulator is any AVD from Android Studio's Device Manager.
 
 ## Use

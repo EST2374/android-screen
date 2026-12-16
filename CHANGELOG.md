@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Needs Python 3.10 or newer (CI cannot run 3.9 any more).
+
 ## 0.1.0
 
 - First version: the screen of an Android emulator or phone live in the Claude desktop app's

@@ -36,7 +36,7 @@ In the Claude desktop app, `.claude/launch.json` has the configuration `android-
 - **Standard library only.** Users install nothing but the plugin; `adb` is required, ffmpeg
   optional (the page falls back to `screencap`). No pip packages, no build step, no bundler: the
   page is the `PAGE` string inside the script, plain HTML, CSS and JavaScript.
-- **Python 3.9.** CI runs 3.9 and the newest Python; no `match`, no `X | Y` type unions.
+- **Python 3.10.** CI runs 3.10 (the oldest that GitHub's current Ubuntu runners still offer) and the newest Python; nothing newer than 3.10 (no `except*`, no `tomllib`).
 - **Loopback only.** The server binds `127.0.0.1`. A phone's screen shows its owner's messages:
   never listen on other interfaces, never log or store pictures, and record nothing while no
   page watches (`Screen.watched`).

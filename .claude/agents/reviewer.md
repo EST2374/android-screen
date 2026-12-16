@@ -14,7 +14,7 @@ Check, and report only what you can point to in the code:
 1. **Privacy.** The server binds `127.0.0.1` only; nothing is written to disk or logged from the
    screen; recording stops when no page watches. The skill still prefers an emulator and
    mirrors a phone only when the user asks.
-2. **Dependencies.** Standard library only, and Python 3.9 syntax. No new files that users would
+2. **Dependencies.** Standard library only, and Python 3.10 syntax. No new files that users would
    need to build or install.
 3. **Input.** Input goes through `Device.submit`; positions from the page are fractions, from the
    command line pixels; text that reaches the device shell is quoted (`shell_quote`).

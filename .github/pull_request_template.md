@@ -10,7 +10,7 @@
 
 ## Checklist
 
-- [ ] Standard library only, Python 3.9 syntax
+- [ ] Standard library only, Python 3.10 syntax
 - [ ] Server still listens on 127.0.0.1 only and records nothing unwatched
 - [ ] `plugin.json` version and `CHANGELOG.md` updated for user-visible changes
 - [ ] Written with a coding agent? Say which; you reviewed and tested the result yourself
