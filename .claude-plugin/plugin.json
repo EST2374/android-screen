@@ -1,12 +1,27 @@
 {
   "name": "android-screen",
-  "version": "0.1.1",
-  "description": "Watch Claude test your Android app: the screen of an emulator or phone, live in the Claude desktop app's browser pane, with Claude's taps marked and your own taps and typing sent back.",
+  "version": "0.2.0",
+  "description": "Watch Claude test your Android app: the screen of an emulator or phone, live in the Claude desktop app's browser pane, and MCP tools to drive it (elements, tap by text, apps, logcat, fake calls and SMS). Every agent action is marked as an AI's.",
   "author": {
     "name": "EST2374"
   },
   "homepage": "https://github.com/EST2374/android-screen",
   "repository": "https://github.com/EST2374/android-screen",
   "license": "Apache-2.0",
-  "keywords": ["android", "emulator", "adb", "mobile", "testing", "preview", "screen-mirroring"]
+  "keywords": [
+    "android",
+    "emulator",
+    "adb",
+    "mobile",
+    "testing",
+    "preview",
+    "screen-mirroring",
+    "mcp",
+    "windows"
+  ],
+  "network": {
+    "hosts": [
+      "127.0.0.1"
+    ]
+  }
 }

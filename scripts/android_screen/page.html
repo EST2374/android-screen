@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android screen</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f3f4f3; --fg: #1f2421; --muted: #6b726d; --bar: #ffffffcc;
+          --line: #d9ddda; --accent: #2f8f5b; --you: #3b6fd4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161917; --fg: #e6e9e7; --muted: #8f9792; --bar: #1f2321cc; --line: #2e3330; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+               font: 300 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  header { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px;
+           border-bottom: 1px solid var(--line); background: var(--bar); }
+  /* A narrow pane keeps one line: the name and the details shorten, the buttons stay. */
+  header .name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                 flex: 0 1 auto; min-width: 3em; }
+  header .info { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;
+                 overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 0; }
+  header button { flex: none; }
+  button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line);
+           border-radius: 8px 2px 8px 8px; height: 28px; min-width: 32px; padding: 0 8px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  main { position: absolute; top: 44px; bottom: 0; left: 0; right: 0; display: flex;
+         align-items: center; justify-content: center; padding: 14px; }
+  #frame { position: relative; height: 100%; max-width: 100%; border-radius: 22px; overflow: hidden;
+           box-shadow: 0 0 0 1px var(--line), 0 8px 30px #0003; background: #000; touch-action: none; }
+  #screen, #marks { display: block; height: 100%; width: 100%; user-select: none; -webkit-user-drag: none; }
+  #marks { position: absolute; inset: 0; pointer-events: none; }
+  #note { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100% - 28px);
+          padding: 8px 14px; border-radius: 14px 4px 14px 14px; background: #101411e6; color: #f1f4f2;
+          font-size: 13px; pointer-events: none; display: none; box-shadow: 0 4px 16px #0005; }
+  #note::before { content: attr(data-agent); color: #7fd1a3; font-weight: 500; margin-right: 8px; }
+  #wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+          color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <span class="name" id="name">Android</span>
+  <span class="info" id="info"></span>
+  <button title="Back" data-key="BACK">&#9665;</button>
+  <button title="Home" data-key="HOME">&#9675;</button>
+  <button title="Recent apps" data-key="APP_SWITCH">&#9634;</button>
+  <button title="Wake the screen" data-key="WAKEUP">&#9728;</button>
+</header>
+<main>
+  <div id="wait">Waiting for the screen ...</div>
+  <div id="frame" tabindex="0">
+    <img id="screen" alt="">
+    <canvas id="marks"></canvas>
+    <div id="note"></div>
+  </div>
+</main>
+<script>
+const frame = document.getElementById('frame');
+const screen = document.getElementById('screen');
+const marks = document.getElementById('marks');
+const note = document.getElementById('note');
+let state = null;
+
+function fit() {
+  if (!state) return;
+  const main = document.querySelector('main');
+  const h = main.clientHeight - 28, w = main.clientWidth - 28;
+  const ratio = state.width / state.height;
+  const height = Math.min(h, w / ratio);
+  frame.style.height = height + 'px';
+  frame.style.width = height * ratio + 'px';
+  marks.width = Math.round(height * ratio * devicePixelRatio);
+  marks.height = Math.round(height * devicePixelRatio);
+}
+addEventListener('resize', fit);
+
+function connect() {
+  screen.src = 'stream?' + Date.now();
+}
+screen.addEventListener('load', () => document.getElementById('wait').style.display = 'none');
+screen.addEventListener('error', () => setTimeout(connect, 1000));
+
+async function poll() {
+  try {
+    const first = !state;
+    const next = await (await fetch('state')).json();
+    const resized = !state || state.width !== next.width || state.height !== next.height;
+    state = next;
+    if (resized) fit();
+    if (first) connect();
+    document.getElementById('name').textContent = state.model;
+    // What changes first, so that a narrow pane cuts the serial rather than the frame rate.
+    document.getElementById('info').textContent =
+      `${state.mode} · ${state.fps} fps · ${state.width}×${state.height} · ${state.serial}`;
+    document.getElementById('info').title = `${state.serial}, ${state.width}×${state.height} pixels`;
+    note.textContent = state.note;
+    note.dataset.agent = agentLabel(state.note_agent);
+    note.style.display = state.note ? 'block' : 'none';
+    lastEvents = state.events.map(e => Object.assign(e, { seen: performance.now() / 1000 - e.age }));
+  } catch (e) {
+    document.getElementById('info').textContent = 'not connected';
+  }
+  setTimeout(poll, 200);
+}
+let lastEvents = [];
+
+function draw() {
+  const g = marks.getContext('2d');
+  g.clearRect(0, 0, marks.width, marks.height);
+  const now = performance.now() / 1000;
+  const s = devicePixelRatio;
+  for (const e of lastEvents) {
+    const age = now - e.seen;
+    if (age > 2) continue;
+    const alpha = Math.max(0, 1 - age / 2);
+    const color = e.who === 'you' ? '59,111,212' : '47,143,91';
+    g.strokeStyle = g.fillStyle = `rgba(${color},${alpha})`;
+    g.lineWidth = 3 * s;
+    if (e.kind === 'tap' || e.kind === 'swipe') {
+      const x = e.x * marks.width, y = e.y * marks.height;
+      g.beginPath(); g.arc(x, y, (14 + age * 22) * s, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(x, y, 6 * s, 0, Math.PI * 2); g.fill();
+      if (e.kind === 'swipe') {
+        g.beginPath(); g.moveTo(x, y); g.lineTo(e.x2 * marks.width, e.y2 * marks.height); g.stroke();
+        g.beginPath(); g.arc(e.x2 * marks.width, e.y2 * marks.height, 6 * s, 0, Math.PI * 2); g.fill();
+      }
+      if (e.who !== 'you') label(g, agentLabel(e.agent), x + 18 * s, y - 18 * s, alpha);
+    } else {
+      const what = (e.kind === 'key' ? 'key ' : '') + e.label;
+      label(g, e.who === 'you' ? what : `${agentLabel(e.agent)}: ${what}`, 14 * s, 26 * s, alpha);
+    }
+  }
+  requestAnimationFrame(draw);
+}
+// Input that did not come from this page is an AI agent's, and says so.
+function agentLabel(name) {
+  name = name || 'AI agent';
+  return /\bAI\b/i.test(name) ? name : `${name} · AI`;
+}
+function label(g, text, x, y, alpha) {
+  const s = devicePixelRatio;
+  g.font = `500 ${12 * s}px system-ui, sans-serif`;
+  const w = g.measureText(text).width + 14 * s;
+  g.fillStyle = `rgba(16,20,17,${0.85 * alpha})`;
+  g.beginPath(); g.roundRect(x, y - 15 * s, w, 22 * s, 6 * s); g.fill();
+  g.fillStyle = `rgba(241,244,242,${alpha})`;
+  g.fillText(text, x + 7 * s, y);
+}
+
+function send(request) {
+  request.who = 'you';
+  fetch('input', { method: 'POST', body: JSON.stringify(request) });
+}
+function at(event) {
+  const r = frame.getBoundingClientRect();
+  return { nx: Math.min(1, Math.max(0, (event.clientX - r.left) / r.width)),
+           ny: Math.min(1, Math.max(0, (event.clientY - r.top) / r.height)) };
+}
+
+// A press: a tap when short and still, a long press when still, a swipe when it moved.
+let down = null;
+frame.addEventListener('pointerdown', e => {
+  frame.focus();
+  frame.setPointerCapture(e.pointerId);
+  down = { p: at(e), t: performance.now(), x: e.clientX, y: e.clientY };
+  e.preventDefault();
+});
+frame.addEventListener('pointerup', e => {
+  if (!down) return;
+  const p = at(e), ms = performance.now() - down.t;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8;
+  if (!moved && ms < 400) send({ kind: 'tap', ...down.p });
+  else send({ kind: 'swipe', nx: down.p.nx, ny: down.p.ny, nx2: moved ? p.nx : down.p.nx,
+              ny2: moved ? p.ny : down.p.ny, ms: Math.round(Math.min(2000, Math.max(80, ms))) });
+  down = null;
+});
+
+// The wheel scrolls: one swipe per burst of wheel events.
+let wheel = 0, wheelAt = null, wheelTimer = 0;
+frame.addEventListener('wheel', e => {
+  e.preventDefault();
+  wheel += e.deltaY;
+  wheelAt = wheelAt || at(e);
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => {
+    const dy = Math.max(-0.45, Math.min(0.45, -wheel / 1500));
+    const y = Math.min(0.85, Math.max(0.15, wheelAt.ny));
+    send({ kind: 'swipe', nx: wheelAt.nx, ny: y, nx2: wheelAt.nx, ny2: Math.min(0.95, Math.max(0.05, y + dy)), ms: 180 });
+    wheel = 0; wheelAt = null;
+  }, 80);
+}, { passive: false });
+
+// Keys: letters gathered into one `input text`, the rest as key events.
+const named = { Enter: 'ENTER', Backspace: 'DEL', Delete: 'FORWARD_DEL', Tab: 'TAB', Escape: 'BACK',
+  ArrowUp: 'DPAD_UP', ArrowDown: 'DPAD_DOWN', ArrowLeft: 'DPAD_LEFT', ArrowRight: 'DPAD_RIGHT',
+  Home: 'MOVE_HOME', End: 'MOVE_END' };
+let typed = '', typeTimer = 0;
+function flush() { if (typed) send({ kind: 'text', text: typed }); typed = ''; }
+frame.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (named[e.key]) { flush(); send({ kind: 'key', key: named[e.key] }); }
+  else if (e.key.length === 1 && e.key.charCodeAt(0) < 127) {
+    typed += e.key; clearTimeout(typeTimer); typeTimer = setTimeout(flush, 250);
+  } else return;
+  e.preventDefault();
+});
+for (const b of document.querySelectorAll('button[data-key]'))
+  b.addEventListener('click', () => send({ kind: 'key', key: b.dataset.key }));
+
+poll();
+draw();
+</script>
+</body>
+</html>

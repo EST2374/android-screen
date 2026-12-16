@@ -10,20 +10,27 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
+        # macOS runners are scarce and can queue for a quarter of an hour, so pull requests
+        # wait for Linux and Windows only; macos.yml tests macOS after merges and weekly.
+        os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.x"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       - name: Manifests are valid JSON
+        shell: bash
         run: |
-          python -m json.tool .claude-plugin/plugin.json > /dev/null
-          python -m json.tool .claude-plugin/marketplace.json > /dev/null
-      - name: Script compiles
-        run: python -m py_compile scripts/screen_view.py tests/*.py
+          for f in .claude-plugin/plugin.json .claude-plugin/marketplace.json .mcp.json; do
+            python -m json.tool "$f" > /dev/null
+          done
+      - name: Scripts compile
+        run: python -m compileall -q scripts tests
       - name: Tests (fake adb, no device)
         run: python -m unittest discover -s tests -v
